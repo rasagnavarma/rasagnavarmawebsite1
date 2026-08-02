@@ -14,95 +14,72 @@
     };
     spinner();
     
-    // Initialize 3D Graphics
-    function init3DScene() {
-        const canvas3d = document.getElementById('canvas-3d');
-        if (!canvas3d) return;
-
-        // Three.js Scene Setup
-        const scene = new THREE.Scene();
-        scene.background = new THREE.Color(0xf8f9fa);
+    // Spline 3D Graphics already loaded via iframe
+    // Hide Spline branding and UI elements from all iframes
+    function hideSplineBranding() {
+        const iframeIds = ['#spline-iframe', '.spline-background iframe'];
         
-        const camera = new THREE.PerspectiveCamera(
-            75,
-            canvas3d.clientWidth / canvas3d.clientHeight,
-            0.1,
-            1000
-        );
-        camera.position.z = 5;
-
-        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-        renderer.setSize(canvas3d.clientWidth, canvas3d.clientHeight);
-        renderer.setPixelRatio(window.devicePixelRatio);
-        canvas3d.appendChild(renderer.domElement);
-
-        // Create 3D Objects
-        const geometries = [];
-        const materials = [];
-        const meshes = [];
-
-        // Create multiple rotating cubes/shapes for visual effect
-        const colors = [0x6244C5, 0xFFC448, 0x7C3AED, 0x06B6D4];
-        
-        for (let i = 0; i < 5; i++) {
-            const geometry = new THREE.OctahedronGeometry(0.8, 2);
-            const material = new THREE.MeshPhongMaterial({
-                color: colors[i % colors.length],
-                emissive: colors[i % colors.length],
-                emissiveIntensity: 0.3,
-                wireframe: Math.random() > 0.5
+        iframeIds.forEach(id => {
+            const iframes = document.querySelectorAll(id);
+            iframes.forEach(iframe => {
+                try {
+                    const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
+                    if (iframeDoc) {
+                        // Hide all elements with "spline", "branding", "logo", "watermark", "credit" in class or id
+                        const elements = iframeDoc.querySelectorAll('[class*="spline"], [id*="spline"], [class*="branding"], [class*="logo"], [class*="watermark"], [class*="credit"], [class*="built"], [class*="by"]');
+                        elements.forEach(el => {
+                            el.style.display = 'none !important';
+                            el.style.visibility = 'hidden !important';
+                            el.style.opacity = '0 !important';
+                        });
+                        
+                        // Hide any text containing "Built by" or "Spline"
+                        const allElements = iframeDoc.querySelectorAll('*');
+                        allElements.forEach(el => {
+                            const text = el.textContent || '';
+                            if (text.includes('Built by') || text.includes('Spline') || text.includes('built by')) {
+                                el.style.display = 'none !important';
+                                el.style.visibility = 'hidden !important';
+                                el.style.opacity = '0 !important';
+                                el.style.height = '0 !important';
+                                el.style.width = '0 !important';
+                            }
+                        });
+                        
+                        // Hide all SVG and image elements that might be logos
+                        const svgs = iframeDoc.querySelectorAll('svg, img, [role="img"]');
+                        svgs.forEach(el => {
+                            const alt = el.getAttribute('alt') || '';
+                            const title = el.getAttribute('title') || '';
+                            if (alt.includes('Spline') || alt.includes('logo') || title.includes('Spline') || title.includes('logo')) {
+                                el.style.display = 'none !important';
+                            }
+                        });
+                        
+                        // Hide any button or link with "Built by"
+                        const buttons = iframeDoc.querySelectorAll('button, a, [role="button"]');
+                        buttons.forEach(el => {
+                            if (el.textContent && el.textContent.includes('Built by')) {
+                                el.style.display = 'none !important';
+                                el.style.visibility = 'hidden !important';
+                            }
+                        });
+                    }
+                } catch (e) {
+                    // Cross-origin iframe - cannot access directly
+                }
             });
-            
-            const mesh = new THREE.Mesh(geometry, material);
-            mesh.position.x = (Math.random() - 0.5) * 8;
-            mesh.position.y = (Math.random() - 0.5) * 6;
-            mesh.position.z = (Math.random() - 0.5) * 5;
-            mesh.rotation.x = Math.random() * Math.PI;
-            mesh.rotation.y = Math.random() * Math.PI;
-            
-            scene.add(mesh);
-            meshes.push(mesh);
-        }
-
-        // Add Lighting
-        const ambientLight = new THREE.AmbientLight(0xffffff, 0.8);
-        scene.add(ambientLight);
-
-        const pointLight = new THREE.PointLight(0x6244C5, 1);
-        pointLight.position.set(5, 5, 5);
-        scene.add(pointLight);
-
-        const pointLight2 = new THREE.PointLight(0xFFC448, 0.5);
-        pointLight2.position.set(-5, -5, 5);
-        scene.add(pointLight2);
-
-        // Animation Loop
-        function animate() {
-            requestAnimationFrame(animate);
-
-            meshes.forEach((mesh, index) => {
-                mesh.rotation.x += 0.003 + (index * 0.001);
-                mesh.rotation.y += 0.005 - (index * 0.001);
-                mesh.position.y += Math.sin(Date.now() * 0.0005 + index) * 0.001;
-            });
-
-            renderer.render(scene, camera);
-        }
-        animate();
-
-        // Handle Window Resize
-        window.addEventListener('resize', () => {
-            const width = canvas3d.clientWidth;
-            const height = canvas3d.clientHeight;
-            camera.aspect = width / height;
-            camera.updateProjectionMatrix();
-            renderer.setSize(width, height);
         });
     }
-
-    // Initialize 3D scene on page load
-    window.addEventListener('load', init3DScene);
     
+    // Run multiple times to ensure branding is hidden
+    setTimeout(hideSplineBranding, 500);
+    setTimeout(hideSplineBranding, 1500);
+    setTimeout(hideSplineBranding, 3000);
+    setTimeout(hideSplineBranding, 5000);
+    setInterval(hideSplineBranding, 10000);
+    
+        
     // Initiate the wowjs
     new WOW().init();
 
@@ -263,6 +240,31 @@
         rotation: 5,
         scale: 1.05,
         duration: 1
+    });
+
+    // Scroll pop-out effect for hero title
+    window.addEventListener('scroll', function() {
+        const heroSection = document.querySelector('.hero-section');
+        const heroTitle = document.querySelector('.hero-title');
+        const heroSubtitle = document.querySelector('.hero-subtitle');
+        
+        if (heroSection && heroTitle && heroSubtitle) {
+            const scrollY = window.scrollY;
+            const heroHeight = heroSection.offsetHeight;
+            const progress = Math.min(scrollY / (heroHeight * 0.5), 1);
+            
+            if (progress > 0.2) {
+                const scale = 1 + (progress * 0.8);
+                const translateY = -150 * progress;
+                const opacity = Math.max(1 - (progress * 0.5), 0);
+                
+                heroTitle.style.transform = `scale(${scale}) translateY(${translateY}px)`;
+                heroTitle.style.opacity = opacity;
+                
+                heroSubtitle.style.transform = `scale(${1 + (progress * 0.5)}) translateY(${-120 * progress}px)`;
+                heroSubtitle.style.opacity = Math.max(1 - (progress * 0.6), 0);
+            }
+        }
     });
 
     
