@@ -3,4 +3,5 @@ services:
     name: rasagnavarmawebsite1
     branch: main
     staticPublishPath: .
-    buildCommand: echo "No build step required"
+    buildCommand: echo "Static site - no build required"
+    pullRequestPreviewsEnabled: false
