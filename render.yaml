@@ -1,0 +1,6 @@
+services:
+  - type: static
+    name: rasagnavarmawebsite1
+    branch: main
+    staticPublishPath: .
+    buildCommand: echo "No build step required"
