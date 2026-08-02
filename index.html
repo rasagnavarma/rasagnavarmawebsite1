@@ -3,13 +3,13 @@
 
 <head>
     <meta charset="utf-8">
-    <title>Rasagna Varma</title>
+    <title>Buddharaju Rasagna Varma — Manager, Proactive Monitoring Engineering (Slack)</title>
     <meta content="width=device-width, initial-scale=1.0" name="viewport">
     <meta content="" name="keywords">
     <meta content="" name="description">
 
     <!-- Favicon -->
-    <link href="img/favicon.ico" rel="icon">
+    <link href="img/bg-icon.png" rel="icon">
 
     <!-- Google Web Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -31,6 +31,46 @@
     <!-- Template Stylesheet -->
     <link href="css/style.css" rel="stylesheet">
 
+    <!-- Small overrides: remove border-bottom underlines on headings used for section sub-titles -->
+    <style>
+        /* remove the visible underline from headings that use .border-bottom in this template */
+        h5.border-bottom { border-bottom: none !important; padding-bottom: 0 !important; }
+
+        /* Place the interactive 3D canvas behind all page content (use a large negative z-index to avoid stacking context issues) */
+        #canvas-3d { position: fixed !important; top: 0; left: 0; width: 100%; height: 100vh; z-index: -9999 !important; pointer-events: none !important; }
+        #canvas-3d canvas { display: block; width: 100% !important; height: 100% !important; z-index: -9999 !important; pointer-events: none !important; }
+
+        /* Hide the legacy decorative shapes (paint marks) so they don't overlap */
+        .animated-shapes, .shape { display: none !important; }
+        /* Hide any animated gradient background element and replace hero with a subtle blue→purple gradient */
+        .animated-bg { display: none !important; }
+        .hero-section { background: #ffffff !important; background-image: none !important; }
+
+        /* Ensure page content sits above the canvas: give high z-index to major layout containers to avoid transform-created stacking contexts issues */
+        body, html, .site-wrapper, .container, .container-fluid, .container-xxl, section, header, footer, .navbar, .hero-section { position: relative !important; z-index: 1000 !important; }
+        .hero-content, .profile-image, .hero-title, .hero-subtitle { z-index: 1100 !important; }
+
+        /* Ensure the fixed navbar is positioned for sliding show/hide */
+        .navbar.fixed-top { display: flex !important; }
+        /* Hidden by default (on the home top); slides down when .show-on-scroll is added */
+        .navbar { z-index: 2000 !important; position: fixed !important; top: 0; left: 0; right: 0; transform: translateY(-120%); transition: transform .35s ease-in-out; }
+        .navbar.show-on-scroll { transform: translateY(0); }
+        .navbar-scrolled { box-shadow: 0 6px 20px rgba(0,0,0,0.08); background-color: rgba(255,255,255,0.98); transition: background-color .3s, box-shadow .3s; }
+
+        /* Remove the wavy underline under the hero subtitle */
+        .hero-subtitle { text-decoration: none !important; }
+
+        /* Make browser scrolling offset account for the fixed navbar */
+        html { scroll-padding-top: 90px; }
+
+        /* Small particle canvas behind profile image */
+        .hero-image-container { position: relative; }
+        #profile-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1099; pointer-events: none; }
+        .profile-image { position: relative; z-index: 1100; }
+        /* Ensure content isn't hidden under the fixed navbar */
+        body { padding-top: 80px !important; }
+    </style>
+
     <!-- Three.js for 3D Graphics -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     
@@ -38,9 +78,201 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollToPlugin.min.js"></script>
+    <!-- Three.js particle/points background for the hero profile area -->
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        try {
+            const container = document.getElementById('canvas-3d');
+            const hero = document.getElementById('home');
+            if (!container || !hero) return;
+
+            // Hide legacy animated shapes to avoid visual clutter
+            const animatedShapes = document.querySelectorAll('.animated-shapes');
+            animatedShapes.forEach(s => s.style.display = 'none');
+
+            let scene, camera, renderer, points, animationId = null;
+            let mouseX = 0, mouseY = 0;
+            let targetX = 0, targetY = 0;
+
+            // Track whether canvas is currently visible (only on home hero)
+            let canvasVisible = false;
+
+            function createScene(width, height) {
+                scene = new THREE.Scene();
+
+                camera = new THREE.PerspectiveCamera(60, width / height, 1, 2000);
+                camera.position.z = 400;
+
+                renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+                renderer.setPixelRatio(window.devicePixelRatio || 1);
+                renderer.setSize(width, height);
+                renderer.domElement.style.display = 'block';
+                renderer.domElement.style.position = 'fixed';
+                // we'll position the canvas at the top of the viewport to align with hero area
+                renderer.domElement.style.top = '0px';
+                renderer.domElement.style.left = '0px';
+                renderer.domElement.style.width = '100%';
+                renderer.domElement.style.height = height + 'px';
+                renderer.domElement.style.zIndex = '-9999';
+                renderer.domElement.style.pointerEvents = 'none';
+
+                container.appendChild(renderer.domElement);
+
+                // create a field of particles
+                const particles = new THREE.BufferGeometry();
+                const count = Math.max(400, Math.floor((width * height) / 4000));
+                const positions = new Float32Array(count * 3);
+                const colors = new Float32Array(count * 3);
+                for (let i = 0; i < count; i++) {
+                    positions[i * 3] = (Math.random() - 0.5) * width;
+                    positions[i * 3 + 1] = (Math.random() - 0.5) * height;
+                    positions[i * 3 + 2] = (Math.random() - 0.5) * 800;
+
+                    // color gradient from blue to purple
+                    const c = i / count;
+                    const r = 0.05 + 0.6 * (1 - c);
+                    const g = 0.3 * (1 - c);
+                    const b = 0.6 + 0.4 * c;
+                    colors[i * 3] = r;
+                    colors[i * 3 + 1] = g;
+                    colors[i * 3 + 2] = b;
+                }
+                particles.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+                particles.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+                const material = new THREE.PointsMaterial({ size: Math.max(0.8, Math.min(2.5, width / 800)), vertexColors: true, transparent: true, opacity: 0.9 });
+                points = new THREE.Points(particles, material);
+                scene.add(points);
+
+                scene.fog = new THREE.FogExp2(0x0b1220, 0.0005);
+
+                window.addEventListener('mousemove', onPointerMove);
+                window.addEventListener('touchmove', function (e) {
+                    if (e.touches && e.touches.length) {
+                        onPointerMove(e.touches[0]);
+                    }
+                }, {passive:true});
+            }
+
+            function destroyScene() {
+                if (animationId) {
+                    cancelAnimationFrame(animationId);
+                    animationId = null;
+                }
+                window.removeEventListener('mousemove', onPointerMove);
+                if (renderer && renderer.domElement && renderer.domElement.parentNode === container) {
+                    container.removeChild(renderer.domElement);
+                }
+                scene = null; camera = null; renderer = null; points = null;
+            }
+
+            function onPointerMove(e) {
+                const x = e.clientX - window.innerWidth / 2;
+                const y = e.clientY - window.innerHeight / 2;
+                mouseX = (x / window.innerWidth) * 2;
+                mouseY = (y / window.innerHeight) * 2;
+            }
+
+            function lerp(a, b, n) { return (1 - n) * a + n * b; }
+            let t = 0;
+            function animate() {
+                animationId = requestAnimationFrame(animate);
+                t += 0.01;
+
+                targetX = lerp(targetX, mouseX, 0.06);
+                targetY = lerp(targetY, mouseY, 0.06);
+
+                if (camera) {
+                    camera.position.x = targetX * 60;
+                    camera.position.y = -targetY * 30;
+                    camera.lookAt(scene.position);
+                }
+                if (points) {
+                    points.rotation.y += 0.002 + (targetX * 0.002);
+                    points.rotation.x = Math.sin(t * 0.3) * 0.05 + targetY * 0.05;
+                }
+
+                if (renderer && scene && camera) renderer.render(scene, camera);
+
+                // If user scrolled away from hero, hide canvas (saves CPU)
+                if (!isHeroTop()) {
+                    hideCanvas();
+                }
+            }
+
+            function isHeroTop() {
+                // consider hero top region: visible if scrolled less than hero height
+                const heroHeight = hero.offsetHeight || (window.innerHeight * 0.6);
+                return window.scrollY < Math.max(60, heroHeight - 60);
+            }
+
+            function showCanvas() {
+                if (canvasVisible) return;
+                canvasVisible = true;
+                container.style.display = 'block';
+
+                const width = window.innerWidth;
+                const heroHeight = hero.offsetHeight || Math.floor(window.innerHeight * 0.6);
+
+                // create scene if not present
+                if (!renderer) {
+                    createScene(width, heroHeight);
+                }
+
+                // set canvas height to hero height
+                if (renderer && renderer.domElement) {
+                    renderer.domElement.style.height = heroHeight + 'px';
+                    renderer.setSize(width, heroHeight);
+                }
+
+                if (!animationId) animate();
+            }
+
+            function hideCanvas() {
+                if (!canvasVisible) return;
+                canvasVisible = false;
+                container.style.display = 'none';
+                destroyScene();
+            }
+
+            // initial decide
+            container.style.position = 'fixed';
+            container.style.left = '0';
+            container.style.top = '0';
+            container.style.width = '100%';
+            container.style.overflow = 'visible';
+            container.style.pointerEvents = 'none';
+
+            function onScrollOrResize() {
+                if (isHeroTop()) {
+                    showCanvas();
+                } else {
+                    hideCanvas();
+                }
+            }
+
+            window.addEventListener('scroll', onScrollOrResize, {passive:true});
+            window.addEventListener('resize', onScrollOrResize);
+
+            // start based on current scroll
+            onScrollOrResize();
+
+            // cleanup
+            window.addEventListener('beforeunload', function () {
+                destroyScene();
+                window.removeEventListener('scroll', onScrollOrResize);
+                window.removeEventListener('resize', onScrollOrResize);
+            });
+
+        } catch (e) {
+            console.warn('3D background init failed:', e);
+        }
+    });
+    </script>
 </head>
 
 <body data-bs-spy="scroll" data-bs-target=".navbar" data-bs-offset="51">
+    <div id="canvas-3d"></div>
     <!-- Spinner Start -->
     <div id="spinner" class="show bg-white position-fixed translate-middle w-100 vh-100 top-50 start-50 d-flex align-items-center justify-content-center">
         <div class="spinner-border text-primary" style="width: 3rem; height: 3rem;" role="status">
@@ -96,17 +328,18 @@
                 <div class="col-lg-6 py-6 pb-0 pt-lg-0 hero-content">
                     <h3 class="text-primary mb-3 fade-in-text">I'm</h3>
                     <h1 class="display-3 mb-3 fade-in-text hero-title">Buddharaju Rasagna Varma</h1>
-                    <h2 class="typed-text-output d-inline fade-in-text hero-subtitle"></h2>
-                    <div class="typed-text d-none">People Leader, Operations Senior, Critical Incident Manager, Esclation Manager, Salesforce Engineer, Employee Impact Leader, Public Speaker</div>
+                    <h2 class="typed-text-output d-inline fade-in-text hero-subtitle">Manager, Proactive Monitoring Engineering — Slack</h2>
+                    <div class="typed-text d-none">Manager, Proactive Monitoring Engineering (Slack), People Leadership, People Management, Proactive Monitoring, Observability, Incident Prevention, Salesforce Engineer, Employee Impact Leader, Public Speaker</div>
                     <div class="d-flex align-items-center pt-5 fade-in-text button-group">
                         <a href="" class="btn btn-primary py-3 px-4 me-5 btn-hover">Download CV</a>
                         <a href="#contact" class="btn btn-primary py-3 px-4 me-5 btn-hover">Contact Info</a>
                     </div>
                 </div>
-                <div class="col-lg-6 position-relative hero-image-container">
+                <div class="col-lg-6 position-relative hero-image-container"> 
+                    <div id="profile-canvas"></div>
                     <!-- 3D Canvas for background animation -->
-                    <div id="canvas-3d" style="position: absolute; top: 0; left: 0; width: 100%; height: 400px; border-radius: 10px; overflow: hidden;"></div>
-                    <img class="img-fluid profile-image" src="img/profilemain.png" alt="">
+                    
+                    <img class="img-fluid profile-image" src="img/profilemain.png" alt="Buddharaju Rasagna Varma — Manager, Proactive Monitoring Engineering (Slack)">
                 </div>
             </div>
         </div>
@@ -142,7 +375,7 @@
                 <div class="col-lg-6 wow fadeInUp" data-wow-delay="0.1s">
                     <div class="d-flex align-items-center mb-5">
                         <div class="years flex-shrink-0 text-center me-4">
-                            <h1 class="display-1 mb-0">7</h1>
+                            <h1 class="display-1 mb-0">7+</h1>
                             <h5 class="mb-0">Years</h5>
                         </div>
                         <h3 class="lh-base mb-0">of working experience as a Salesforce Professional, Operations Leader & Employee Impact Champion</h3>
@@ -165,34 +398,34 @@
                     </div>
                     <h1 class="display-5 mb-5">Professional Journey</h1>
                     <div class="mb-4">
-                        <h5 class="border-bottom pb-2">Salesforce Engineer (2019 - 2021)</h5>
-                        <h6 class="text-primary mb-2">Docmation Technologies</h6>
-                        <p class="mb-3">Worked on Salesforce implementation projects for B2B customers, developed advanced commerce applications, and handled business analysis and administrative tasks. Built technical expertise and gained foundational experience in Salesforce ecosystem.</p>
-                    </div>
-                    <div class="mb-4">
-                        <h5 class="border-bottom pb-2">Technical Support Engineer (2021 - 2023)</h5>
-                        <h6 class="text-primary mb-2">Salesforce - Core Developer Support</h6>
-                        <p class="mb-3">Built credibility as a mentor and escalation point within the support group. Developed creative solutions for complex problems, raised product bugs, and published knowledge articles. Led SFDX CI/CD implementation initiatives helping customers optimize their development lifecycle.</p>
-                    </div>
-                    <div class="mb-4">
-                        <h5 class="border-bottom pb-2">Duty Manager - B2B Commerce Cloud (2023 - 2024)</h5>
-                        <h6 class="text-primary mb-2">Salesforce</h6>
-                        <p class="mb-3">Managed critical cases and escalations during rotation shifts. Led team of 16 technical support professionals, driving high customer satisfaction and achieving 60% CSAT increase. Successfully maintained 99% uptime for Commerce Cloud platform while managing 5+ critical cases per shift.</p>
-                    </div>
-                    <div class="mb-4">
-                        <h5 class="border-bottom pb-2">Employee Impact Hub Leader (2023 - 2024)</h5>
-                        <h6 class="text-primary mb-2">Salesforce</h6>
-                        <p class="mb-3">Lead national Employee Impact initiatives across multiple Salesforce offices in India. Manage and oversee planning and execution of organization-wide events. Coordinate with executive leadership, manage scheduling and logistics, and deliver impact reports to leadership on program effectiveness.</p>
-                    </div>
-                    <div class="mb-4">
-                        <h5 class="border-bottom pb-2">Critical Incident Center Manager (2024 - Present)</h5>
-                        <h6 class="text-primary mb-2">Salesforce - Operations Senior</h6>
-                        <p class="mb-3">Lead executive escalations and manage red account escalations for APAC region. Oversee SCI investment requests, drive Basecamp and red account management process improvements. Mentor APAC peers on investment requests and executive communications, developing comprehensive enablement resources.</p>
+                        <h5 class="border-bottom pb-2">Manager, Proactive Monitoring Engineering (2026 - Present)</h5>
+                        <h6 class="text-primary mb-2">Slack</h6>
+                        <p class="mb-3">Lead proactive monitoring, observability, incident prevention, and cross-functional reliability initiatives for Slack. Responsible for monitoring frameworks, alerting strategy, runbooks, and improving on-call readiness and escalation playbooks.</p>
                     </div>
                     <div class="mb-4">
                         <h5 class="border-bottom pb-2">Employee Impact India Lead (2024 - Present)</h5>
                         <h6 class="text-primary mb-2">Salesforce</h6>
-                        <p class="mb-0">Lead multiple high-impact initiatives including Salesforce collaboration with UN, Adventure Club, VTO programs, and Women in Tech initiatives. Manage team of 40 Employee Impact Hub Leads and members across India. Champion employee-centric initiatives and build culture of inclusion while delivering regular impact reports to executive leadership.</p>
+                        <p class="mb-3">Lead Employee Impact initiatives across India; manage hub leads and programs, plan and execute volunteer and culture-building events, and deliver impact reporting to executive leadership.</p>
+                    </div>
+                    <div class="mb-4">
+                        <h5 class="border-bottom pb-2">Critical Incident Center Management (2024 - 2026)</h5>
+                        <h6 class="text-primary mb-2">Salesforce</h6>
+                        <p class="mb-3">Led executive escalations and red account management for the APAC region; owned critical incident coordination, post-incident reviews, and process improvements for escalations.</p>
+                    </div>
+                    <div class="mb-4">
+                        <h5 class="border-bottom pb-2">Duty Manager - B2B Commerce (2023 - 2024)</h5>
+                        <h6 class="text-primary mb-2">Salesforce</h6>
+                        <p class="mb-3">Managed Commerce Cloud critical cases and led a team handling high-severity incidents, focusing on uptime, customer satisfaction, and rapid resolution of platform issues.</p>
+                    </div>
+                    <div class="mb-4">
+                        <h5 class="border-bottom pb-2">Technical Engineer - B2B Commerce (2021 - 2023)</h5>
+                        <h6 class="text-primary mb-2">Salesforce</h6>
+                        <p class="mb-3">Technical engineering role focused on Commerce Cloud implementations, debugging complex integrations, and enabling customers with scalable solutions.</p>
+                    </div>
+                    <div class="mb-4">
+                        <h5 class="border-bottom pb-2">Salesforce Engineer (2019 - 2021)</h5>
+                        <h6 class="text-primary mb-2">Docmation Technologies</h6>
+                        <p class="mb-0">Worked on Salesforce implementation projects for B2B customers, developed commerce applications, and contributed to integrations and admin automation.</p>
                     </div>
                 </div>
             </div>
@@ -213,72 +446,79 @@
                         <div class="col-md-6">
                             <div class="skill mb-4">
                                 <div class="d-flex justify-content-between">
-                                    <h6 class="font-weight-bold">Leadership & Team Management</h6>
+                                    <h6 class="font-weight-bold">People Leadership</h6>
+                                    <h6 class="font-weight-bold">96%</h6>
+                                </div>
+                                <div class="progress">
+                                    <div class="progress-bar bg-primary" role="progressbar" aria-valuenow="96" aria-valuemin="0" aria-valuemax="100"></div>
+                                </div>
+                            </div>
+
+                            <div class="skill mb-4">
+                                <div class="d-flex justify-content-between">
+                                    <h6 class="font-weight-bold">People Management</h6>
                                     <h6 class="font-weight-bold">95%</h6>
                                 </div>
                                 <div class="progress">
                                     <div class="progress-bar bg-primary" role="progressbar" aria-valuenow="95" aria-valuemin="0" aria-valuemax="100"></div>
                                 </div>
                             </div>
+
                             <div class="skill mb-4">
                                 <div class="d-flex justify-content-between">
-                                    <h6 class="font-weight-bold">Salesforce Platform</h6>
+                                    <h6 class="font-weight-bold">Proactive Monitoring & Observability</h6>
                                     <h6 class="font-weight-bold">95%</h6>
                                 </div>
                                 <div class="progress">
-                                    <div class="progress-bar bg-primary" role="progressbar" aria-valuenow="95" aria-valuemin="0" aria-valuemax="100"></div>
+                                    <div class="progress-bar bg-success" role="progressbar" aria-valuenow="95" aria-valuemin="0" aria-valuemax="100"></div>
                                 </div>
                             </div>
+
                             <div class="skill mb-4">
                                 <div class="d-flex justify-content-between">
-                                    <h6 class="font-weight-bold">Escalation & Incident Management</h6>
+                                    <h6 class="font-weight-bold">Incident Prevention & Escalation</h6>
                                     <h6 class="font-weight-bold">92%</h6>
                                 </div>
                                 <div class="progress">
-                                    <div class="progress-bar bg-success" role="progressbar" aria-valuenow="92" aria-valuemin="0" aria-valuemax="100"></div>
-                                </div>
-                            </div>
-                            <div class="skill mb-4">
-                                <div class="d-flex justify-content-between">
-                                    <h6 class="font-weight-bold">B2B Commerce Cloud</h6>
-                                    <h6 class="font-weight-bold">90%</h6>
-                                </div>
-                                <div class="progress">
-                                    <div class="progress-bar bg-info" role="progressbar" aria-valuenow="90" aria-valuemin="0" aria-valuemax="100"></div>
+                                    <div class="progress-bar bg-info" role="progressbar" aria-valuenow="92" aria-valuemin="0" aria-valuemax="100"></div>
                                 </div>
                             </div>
                         </div>
+
                         <div class="col-md-6">
                             <div class="skill mb-4">
                                 <div class="d-flex justify-content-between">
-                                    <h6 class="font-weight-bold">Strategic Planning & Execution</h6>
+                                    <h6 class="font-weight-bold">Salesforce Platform</h6>
+                                    <h6 class="font-weight-bold">90%</h6>
+                                </div>
+                                <div class="progress">
+                                    <div class="progress-bar bg-warning" role="progressbar" aria-valuenow="90" aria-valuemin="0" aria-valuemax="100"></div>
+                                </div>
+                            </div>
+
+                            <div class="skill mb-4">
+                                <div class="d-flex justify-content-between">
+                                    <h6 class="font-weight-bold">B2B Commerce Cloud</h6>
                                     <h6 class="font-weight-bold">88%</h6>
                                 </div>
                                 <div class="progress">
-                                    <div class="progress-bar bg-warning" role="progressbar" aria-valuenow="88" aria-valuemin="0" aria-valuemax="100"></div>
+                                    <div class="progress-bar bg-danger" role="progressbar" aria-valuenow="88" aria-valuemin="0" aria-valuemax="100"></div>
                                 </div>
                             </div>
+
                             <div class="skill mb-4">
                                 <div class="d-flex justify-content-between">
                                     <h6 class="font-weight-bold">Cross-Functional Collaboration</h6>
                                     <h6 class="font-weight-bold">90%</h6>
                                 </div>
                                 <div class="progress">
-                                    <div class="progress-bar bg-danger" role="progressbar" aria-valuenow="90" aria-valuemin="0" aria-valuemax="100"></div>
+                                    <div class="progress-bar bg-secondary" role="progressbar" aria-valuenow="90" aria-valuemin="0" aria-valuemax="100"></div>
                                 </div>
                             </div>
+
                             <div class="skill mb-4">
                                 <div class="d-flex justify-content-between">
-                                    <h6 class="font-weight-bold">Data Analysis & Problem Solving</h6>
-                                    <h6 class="font-weight-bold">85%</h6>
-                                </div>
-                                <div class="progress">
-                                    <div class="progress-bar bg-secondary" role="progressbar" aria-valuenow="85" aria-valuemin="0" aria-valuemax="100"></div>
-                                </div>
-                            </div>
-                            <div class="skill mb-4">
-                                <div class="d-flex justify-content-between">
-                                    <h6 class="font-weight-bold">Training & Development</h6>
+                                    <h6 class="font-weight-bold">Strategic Planning & Execution</h6>
                                     <h6 class="font-weight-bold">88%</h6>
                                 </div>
                                 <div class="progress">
@@ -301,40 +541,40 @@
                         <div id="tab-1" class="tab-pane fade show p-0 active">
                             <div class="row gy-5 gx-4">
                                 <div class="col-sm-6">
-                                    <h5>Salesforce Engineer</h5>
+                                    <h5>Manager, Proactive Monitoring Engineering</h5>
                                     <hr class="text-primary my-2">
-                                    <p class="text-primary mb-1">2019 - 2021 (2 Years)</p>
-                                    <h6 class="mb-0">Docmation Technologies</h6>
-                                </div>
-                                <div class="col-sm-6">
-                                    <h5>Technical Support Engineer</h5>
-                                    <hr class="text-primary my-2">
-                                    <p class="text-primary mb-1">2021 - 2023 (2 Years)</p>
-                                    <h6 class="mb-0">Salesforce.com</h6>
-                                </div>
-                                <div class="col-sm-6">
-                                    <h5>Duty Manager - B2B Commerce</h5>
-                                    <hr class="text-primary my-2">
-                                    <p class="text-primary mb-1">2023 - 2024 (1.5 Years)</p>
-                                    <h6 class="mb-0">Salesforce.com</h6>
-                                </div>
-                                <div class="col-sm-6">
-                                    <h5>Employee Impact Hub Leader</h5>
-                                    <hr class="text-primary my-2">
-                                    <p class="text-primary mb-1">2023 - 2024 (1 Years)</p>
-                                    <h6 class="mb-0">Salesforce.com</h6>
-                                </div>
-                                <div class="col-sm-6">
-                                    <h5>Critical Incident Center Manager</h5>
-                                    <hr class="text-primary my-2">
-                                    <p class="text-primary mb-1">2024 - Present (1 Year)</p>
-                                    <h6 class="mb-0">Salesforce.com</h6>
+                                    <p class="text-primary mb-1">2026 - Present</p>
+                                    <h6 class="mb-0">Slack</h6>
                                 </div>
                                 <div class="col-sm-6">
                                     <h5>Employee Impact India Lead</h5>
                                     <hr class="text-primary my-2">
-                                    <p class="text-primary mb-1">2024 - Present (1.5 Years)</p>
-                                    <h6 class="mb-0">Salesforce.com</h6>
+                                    <p class="text-primary mb-1">2024 - Present</p>
+                                    <h6 class="mb-0">Salesforce</h6>
+                                </div>
+                                <div class="col-sm-6">
+                                    <h5>Critical Incident Center Management</h5>
+                                    <hr class="text-primary my-2">
+                                    <p class="text-primary mb-1">2024 - 2026</p>
+                                    <h6 class="mb-0">Salesforce</h6>
+                                </div>
+                                <div class="col-sm-6">
+                                    <h5>Duty Manager - B2B Commerce</h5>
+                                    <hr class="text-primary my-2">
+                                    <p class="text-primary mb-1">2023 - 2024</p>
+                                    <h6 class="mb-0">Salesforce</h6>
+                                </div>
+                                <div class="col-sm-6">
+                                    <h5>Technical Engineer - B2B Commerce</h5>
+                                    <hr class="text-primary my-2">
+                                    <p class="text-primary mb-1">2021 - 2023</p>
+                                    <h6 class="mb-0">Salesforce</h6>
+                                </div>
+                                <div class="col-sm-6">
+                                    <h5>Salesforce Engineer</h5>
+                                    <hr class="text-primary my-2">
+                                    <p class="text-primary mb-1">2019 - 2021</p>
+                                    <h6 class="mb-0">Docmation Technologies</h6>
                                 </div>
                             </div>
                         </div>
@@ -666,7 +906,7 @@
                                     <i class="fa fa-quote-left text-primary"></i>
                                 </div>
                             </div>
-                            <p class="fs-5 fst-italic">Very Helpfull in Managing my Esclation</p>
+                            <p class="fs-5 fst-italic">Very helpful in managing my escalation</p>
                             <hr class="w-25 mx-auto">
                             <h5>Stepan</h5>
                             <span>Engineer</span>
