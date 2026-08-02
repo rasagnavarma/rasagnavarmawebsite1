@@ -101,7 +101,8 @@
     }
 
     // Initialize 3D scene on page load
-    window.addEventListener('load', init3DScene);
+    // legacy init3DScene disabled — using dedicated inline 3D background script that limits visuals to the home hero only
+    // window.addEventListener('load', init3DScene);
     
     // Initiate the wowjs
     new WOW().init();
@@ -120,14 +121,25 @@
         });
     });
 
-    // Navbar on scrolling
-    $(window).scroll(function () {
-        if ($(this).scrollTop() > 300) {
-            $('.navbar').fadeIn('slow').css('display', 'flex');
-        } else {
-            $('.navbar').fadeOut('slow').css('display', 'none');
+    // Navbar visibility: show when scrolled past hero, hide when at top
+    (function() {
+        const $nav = $('.navbar');
+        const heroEl = document.getElementById('home');
+        function updateNavbar() {
+            const scrollY = window.scrollY || window.pageYOffset;
+            const heroHeight = heroEl ? heroEl.offsetHeight : 300;
+            // Show navbar when user scrolls beyond the hero area; hide when at the top
+            if (scrollY > Math.max(60, heroHeight - 80)) {
+                $nav.addClass('show-on-scroll navbar-scrolled');
+            } else {
+                $nav.removeClass('show-on-scroll navbar-scrolled');
+            }
         }
-    });
+        // initial state
+        updateNavbar();
+        window.addEventListener('scroll', updateNavbar, {passive:true});
+        window.addEventListener('resize', updateNavbar);
+    })();
 
     // Smooth scrolling on the navbar links with GSAP
     $(".navbar-nav a").on('click', function (event) {
@@ -138,7 +150,7 @@
                 duration: 1.5,
                 scrollTo: {
                     y: $(this.hash),
-                    offsetY: 45
+                    offsetY: 90
                 },
                 ease: "power3.inOut"
             });
@@ -173,8 +185,10 @@
         var typed_strings = $('.typed-text').text();
         var typed = new Typed('.typed-text-output', {
             strings: typed_strings.split(', '),
-            typeSpeed: 100,
+            typeSpeed: 50,
             backSpeed: 20,
+            startDelay: 3000, // show the initial static title for ~3s before typing begins
+            backDelay: 3000, // keep each typed string visible for ~3s
             smartBackspace: false,
             loop: true
         });
@@ -265,6 +279,117 @@
         duration: 1
     });
 
-    
+    // Small responsive particle/dots behind profile image
+    function initProfileParticles() {
+        try {
+            const container = document.getElementById('profile-canvas');
+            if (!container) return;
+            const heroImageContainer = container.parentElement;
+            const profileImg = heroImageContainer ? heroImageContainer.querySelector('.profile-image') : null;
+            if (!profileImg) return;
+
+            // Clear any previous content
+            container.innerHTML = '';
+
+            const width = Math.max(120, container.clientWidth || profileImg.clientWidth || 200);
+            const height = Math.max(120, container.clientHeight || profileImg.clientHeight || 200);
+
+            const scene = new THREE.Scene();
+            const camera = new THREE.PerspectiveCamera(50, width / height, 0.1, 1000);
+            camera.position.z = 200;
+
+            const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setPixelRatio(window.devicePixelRatio || 1);
+            renderer.setSize(width, height);
+            renderer.domElement.style.position = 'absolute';
+            renderer.domElement.style.top = '0';
+            renderer.domElement.style.left = '0';
+            renderer.domElement.style.width = '100%';
+            renderer.domElement.style.height = '100%';
+            renderer.domElement.style.pointerEvents = 'none';
+            container.appendChild(renderer.domElement);
+
+            // Create small particle field constrained to image area
+            const particleCount = Math.min(120, Math.max(30, Math.floor((width * height) / 2000)));
+            const geometry = new THREE.BufferGeometry();
+            const positions = new Float32Array(particleCount * 3);
+            const sizes = new Float32Array(particleCount);
+
+            const imgW = profileImg.clientWidth || width;
+            const imgH = profileImg.clientHeight || height;
+
+            for (let i = 0; i < particleCount; i++) {
+                // random position within a softened ellipse matching image area
+                const rx = (Math.random() - 0.5) * imgW * 0.9;
+                const ry = (Math.random() - 0.5) * imgH * 0.9;
+                positions[i * 3] = rx;
+                positions[i * 3 + 1] = ry;
+                positions[i * 3 + 2] = (Math.random() - 0.5) * 60; // slight depth
+                sizes[i] = 1 + Math.random() * 2.2;
+            }
+            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            geometry.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+
+            const material = new THREE.PointsMaterial({ color: 0xffffff, size: Math.max(0.8, Math.min(3, width / 220)), opacity: 0.95, transparent: true });
+            const points = new THREE.Points(geometry, material);
+            scene.add(points);
+
+            let mouseX = 0, mouseY = 0, targetX = 0, targetY = 0;
+            function onMove(e) {
+                const rect = container.getBoundingClientRect();
+                mouseX = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+                mouseY = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+            }
+            heroImageContainer.addEventListener('mousemove', onMove);
+            heroImageContainer.addEventListener('touchmove', (e) => { if (e.touches && e.touches[0]) onMove(e.touches[0]); }, { passive: true });
+
+            let animId, t = 0;
+            function animate() {
+                animId = requestAnimationFrame(animate);
+                t += 0.02;
+                targetX += (mouseX - targetX) * 0.08;
+                targetY += (mouseY - targetY) * 0.08;
+
+                camera.position.x = targetX * 30;
+                camera.position.y = -targetY * 20;
+                camera.lookAt(scene.position);
+
+                points.rotation.y += 0.002 + targetX * 0.002;
+                points.rotation.x = Math.sin(t) * 0.01 + targetY * 0.01;
+
+                renderer.render(scene, camera);
+            }
+            animate();
+
+            // responsive
+            function onResize() {
+                const w = container.clientWidth || profileImg.clientWidth || 200;
+                const h = container.clientHeight || profileImg.clientHeight || 200;
+                renderer.setSize(w, h);
+                camera.aspect = w / h;
+                camera.updateProjectionMatrix();
+            }
+            window.addEventListener('resize', onResize);
+
+            // Optional: pause rendering when container not visible in viewport
+            const observer = new IntersectionObserver(entries => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        if (!animId) animate();
+                    } else {
+                        if (animId) { cancelAnimationFrame(animId); animId = null; }
+                    }
+                });
+            }, { threshold: 0.1 });
+            observer.observe(container);
+
+        } catch (e) {
+            console.warn('Profile particles init failed:', e);
+        }
+    }
+
+    // initialize the profile particles after DOM ready
+    initProfileParticles();
+
 })(jQuery);
 
